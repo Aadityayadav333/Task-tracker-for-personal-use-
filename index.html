@@ -1,0 +1,738 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#f0a500" />
+  <meta name="description" content="TaskFlow — Your cinematic daily task planner" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="TaskFlow" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <link rel="icon" href="icon-192.png" />
+  <title>TaskFlow — Daily Planner</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet" />
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:       #0d0f14;
+      --surface:  #13161e;
+      --card:     #1a1e28;
+      --border:   #252a38;
+      --amber:    #f0a500;
+      --amber-dim:#b87a00;
+      --amber-lo: rgba(240,165,0,0.08);
+      --green:    #3ecf6e;
+      --red:      #e0564a;
+      --text:     #e8eaf0;
+      --muted:    #6b7490;
+      --radius:   14px;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'DM Mono', monospace;
+      min-height: 100dvh;
+      overflow-x: hidden;
+    }
+
+    /* ── GRAIN OVERLAY ── */
+    body::before {
+      content: '';
+      position: fixed; inset: 0; z-index: 0;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+      pointer-events: none;
+    }
+
+    /* ── LAYOUT ── */
+    .app { position: relative; z-index: 1; max-width: 680px; margin: 0 auto; padding: 24px 16px 100px; }
+
+    /* ── HEADER ── */
+    header {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 32px; padding-bottom: 20px;
+      border-bottom: 1px solid var(--border);
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-icon {
+      width: 40px; height: 40px; border-radius: 10px;
+      background: var(--amber); display: grid; place-items: center;
+      font-family: 'Syne', sans-serif; font-weight: 800; font-size: 18px;
+      color: var(--bg); letter-spacing: -1px;
+    }
+    .brand-name {
+      font-family: 'Syne', sans-serif; font-weight: 700; font-size: 20px;
+      letter-spacing: -0.5px;
+    }
+    .brand-name span { color: var(--amber); }
+
+    /* ── INSTALL BUTTON ── */
+    #installBtn {
+      display: none; align-items: center; gap: 6px;
+      background: var(--amber-lo); border: 1px solid var(--amber);
+      color: var(--amber); font-family: 'DM Mono', monospace; font-size: 11px;
+      padding: 7px 13px; border-radius: 8px; cursor: pointer;
+      transition: background 0.2s;
+    }
+    #installBtn:hover { background: rgba(240,165,0,0.15); }
+    #installBtn.visible { display: flex; }
+
+    /* ── DATE BAR ── */
+    .date-bar {
+      display: flex; align-items: center; gap: 12px;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 14px 18px;
+      margin-bottom: 24px;
+    }
+    .date-bar label {
+      font-family: 'Syne', sans-serif; font-size: 12px; font-weight: 600;
+      color: var(--amber); text-transform: uppercase; letter-spacing: 1.5px;
+      white-space: nowrap;
+    }
+    #datePicker {
+      flex: 1; background: transparent; border: none; outline: none;
+      color: var(--text); font-family: 'DM Mono', monospace; font-size: 15px;
+      cursor: pointer;
+    }
+    #datePicker::-webkit-calendar-picker-indicator { filter: invert(0.7) sepia(1) hue-rotate(5deg) saturate(3); cursor: pointer; }
+    .date-display {
+      font-family: 'Syne', sans-serif; font-size: 13px; font-weight: 600;
+      color: var(--muted);
+    }
+
+    /* ── CHART CARD ── */
+    .chart-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 22px;
+      margin-bottom: 24px; opacity: 0;
+      transition: opacity 0.4s ease;
+    }
+    .chart-card.visible { opacity: 1; }
+    .chart-title {
+      font-family: 'Syne', sans-serif; font-size: 11px; font-weight: 700;
+      color: var(--muted); text-transform: uppercase; letter-spacing: 2px;
+      margin-bottom: 18px;
+    }
+    .chart-wrap {
+      display: flex; align-items: center; gap: 28px;
+      flex-wrap: wrap;
+    }
+    canvas#donutChart {
+      width: 140px !important; height: 140px !important; flex-shrink: 0;
+    }
+    .chart-legend { flex: 1; display: flex; flex-direction: column; gap: 12px; min-width: 140px; }
+    .legend-item { display: flex; align-items: center; gap: 10px; }
+    .legend-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+    .legend-label { font-size: 12px; color: var(--muted); }
+    .legend-val {
+      margin-left: auto; font-family: 'Syne', sans-serif;
+      font-size: 20px; font-weight: 800; color: var(--text);
+    }
+    .legend-pct { font-size: 11px; color: var(--muted); margin-left: 4px; }
+
+    /* ── INPUT AREA ── */
+    .input-section {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 18px;
+      margin-bottom: 24px;
+    }
+    .input-row { display: flex; gap: 10px; align-items: stretch; }
+    #taskInput {
+      flex: 1; background: var(--card); border: 1px solid var(--border);
+      border-radius: 10px; padding: 12px 16px; color: var(--text);
+      font-family: 'DM Mono', monospace; font-size: 14px; outline: none;
+      transition: border-color 0.2s;
+      resize: none; min-height: 46px; max-height: 120px;
+    }
+    #taskInput:focus { border-color: var(--amber); }
+    #taskInput::placeholder { color: var(--muted); }
+    #addBtn {
+      background: var(--amber); border: none; border-radius: 10px;
+      width: 46px; min-height: 46px; cursor: pointer;
+      display: grid; place-items: center; flex-shrink: 0;
+      transition: background 0.2s, transform 0.1s;
+    }
+    #addBtn:hover { background: #ffba1a; }
+    #addBtn:active { transform: scale(0.95); }
+    #addBtn svg { width: 20px; height: 20px; }
+
+    /* ── TASK LIST ── */
+    .tasks-header {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 12px;
+    }
+    .tasks-label {
+      font-family: 'Syne', sans-serif; font-size: 11px; font-weight: 700;
+      color: var(--muted); text-transform: uppercase; letter-spacing: 2px;
+    }
+    .actions { display: flex; gap: 8px; }
+    .action-btn {
+      display: flex; align-items: center; gap: 5px;
+      background: var(--card); border: 1px solid var(--border);
+      color: var(--muted); font-family: 'DM Mono', monospace; font-size: 11px;
+      padding: 5px 10px; border-radius: 7px; cursor: pointer;
+      transition: all 0.2s;
+    }
+    .action-btn:hover { border-color: var(--amber); color: var(--amber); }
+    .action-btn.danger:hover { border-color: var(--red); color: var(--red); }
+    .action-btn svg { width: 13px; height: 13px; }
+
+    /* ── TASK ITEM ── */
+    #taskList { display: flex; flex-direction: column; gap: 8px; }
+
+    .task-item {
+      display: flex; align-items: flex-start; gap: 12px;
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 12px; padding: 14px 16px;
+      transition: border-color 0.2s, opacity 0.3s;
+      animation: slideIn 0.25s ease forwards;
+    }
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateY(-8px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .task-item.done { border-color: rgba(62,207,110,0.25); background: rgba(62,207,110,0.04); }
+    .task-item.done .task-text { text-decoration: line-through; color: var(--muted); }
+
+    /* custom checkbox */
+    .task-check { position: relative; flex-shrink: 0; margin-top: 1px; }
+    .task-check input { opacity: 0; width: 0; height: 0; position: absolute; }
+    .check-box {
+      width: 22px; height: 22px; border-radius: 7px;
+      border: 2px solid var(--border); background: var(--surface);
+      display: grid; place-items: center; cursor: pointer;
+      transition: all 0.2s;
+    }
+    .task-check input:checked + .check-box {
+      background: var(--green); border-color: var(--green);
+    }
+    .check-box svg { display: none; width: 13px; height: 13px; }
+    .task-check input:checked + .check-box svg { display: block; }
+
+    .task-text {
+      flex: 1; font-size: 14px; line-height: 1.5;
+      color: var(--text); word-break: break-word;
+    }
+    .task-meta { font-size: 11px; color: var(--muted); margin-top: 4px; }
+    .status-badge {
+      flex-shrink: 0; font-size: 10px; font-family: 'Syne', sans-serif;
+      font-weight: 700; padding: 3px 8px; border-radius: 6px;
+      letter-spacing: 0.5px; align-self: flex-start;
+    }
+    .status-badge.done   { background: rgba(62,207,110,0.15); color: var(--green); }
+    .status-badge.pending{ background: rgba(240,165,0,0.12);  color: var(--amber); }
+
+    .task-del {
+      flex-shrink: 0; background: none; border: none; cursor: pointer;
+      color: var(--muted); padding: 2px; border-radius: 5px;
+      transition: color 0.2s; align-self: flex-start;
+    }
+    .task-del:hover { color: var(--red); }
+    .task-del svg { width: 15px; height: 15px; display: block; }
+
+    /* ── EMPTY STATE ── */
+    .empty-state {
+      text-align: center; padding: 48px 24px;
+      color: var(--muted); font-size: 13px; display: none;
+    }
+    .empty-state .emoji { font-size: 36px; margin-bottom: 12px; }
+    .empty-state p { line-height: 1.7; }
+    .empty-state.show { display: block; }
+
+    /* ── TOAST ── */
+    #toast {
+      position: fixed; bottom: 28px; left: 50%; transform: translateX(-50%) translateY(20px);
+      background: var(--card); border: 1px solid var(--border);
+      color: var(--text); font-family: 'DM Mono', monospace; font-size: 13px;
+      padding: 10px 20px; border-radius: 10px; white-space: nowrap;
+      opacity: 0; transition: all 0.3s; z-index: 999; pointer-events: none;
+    }
+    #toast.show {
+      opacity: 1; transform: translateX(-50%) translateY(0);
+    }
+
+    /* ── SCROLLBAR ── */
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+    /* ── RESPONSIVE ── */
+    @media (max-width: 420px) {
+      .chart-wrap { flex-direction: column; align-items: flex-start; }
+      canvas#donutChart { margin: 0 auto; }
+    }
+  </style>
+</head>
+<body>
+<div class="app">
+
+  <!-- HEADER -->
+  <header>
+    <div class="brand">
+      <div class="brand-icon">T</div>
+      <div class="brand-name">Task<span>Flow</span></div>
+    </div>
+    <button id="installBtn" title="Install App">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14">
+        <path d="M12 5v14M5 12l7 7 7-7"/><path d="M3 19h18"/>
+      </svg>
+      Install App
+    </button>
+  </header>
+
+  <!-- DATE -->
+  <div class="date-bar">
+    <label>📅 Date</label>
+    <input type="date" id="datePicker" />
+    <div class="date-display" id="dayLabel"></div>
+  </div>
+
+  <!-- CHART -->
+  <div class="chart-card" id="chartCard">
+    <div class="chart-title">Progress Overview</div>
+    <div class="chart-wrap">
+      <canvas id="donutChart" width="140" height="140"></canvas>
+      <div class="chart-legend">
+        <div class="legend-item">
+          <div class="legend-dot" style="background:#f0a500"></div>
+          <div class="legend-label">Total Tasks</div>
+          <div class="legend-val" id="lgTotal">0</div>
+        </div>
+        <div class="legend-item">
+          <div class="legend-dot" style="background:#3ecf6e"></div>
+          <div class="legend-label">Completed</div>
+          <div class="legend-val" id="lgDone">0</div>
+          <span class="legend-pct" id="lgDonePct"></span>
+        </div>
+        <div class="legend-item">
+          <div class="legend-dot" style="background:#e0564a"></div>
+          <div class="legend-label">Remaining</div>
+          <div class="legend-val" id="lgLeft">0</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- INPUT -->
+  <div class="input-section">
+    <div class="input-row">
+      <textarea id="taskInput" placeholder="Enter a task… (Shift+Enter for new line, Enter to add)" rows="1"></textarea>
+      <button id="addBtn" title="Add Task">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#0d0f14" stroke-width="2.5">
+          <path d="M12 5v14M5 12h14"/>
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- TASK LIST -->
+  <div class="tasks-header">
+    <div class="tasks-label" id="listDateLabel">Tasks</div>
+    <div class="actions">
+      <button class="action-btn" id="copyBtn" title="Copy all tasks as text">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/>
+        </svg>
+        Copy
+      </button>
+      <button class="action-btn danger" id="clearBtn" title="Delete all tasks for this date">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/><path d="M10 11v6M14 11v6M9 6V4h6v2"/>
+        </svg>
+        Delete All
+      </button>
+    </div>
+  </div>
+
+  <div id="taskList"></div>
+  <div class="empty-state" id="emptyState">
+    <div class="emoji">📋</div>
+    <p>No tasks yet for this day.<br/>Add something to get started.</p>
+  </div>
+
+</div>
+
+<!-- TOAST -->
+<div id="toast"></div>
+
+<script>
+/* =========================================================
+   STATE & STORAGE
+========================================================= */
+const STORE_KEY = 'taskflow_data';
+
+function loadAll() {
+  try { return JSON.parse(localStorage.getItem(STORE_KEY)) || {}; }
+  catch { return {}; }
+}
+
+function saveAll(data) {
+  localStorage.setItem(STORE_KEY, JSON.stringify(data));
+}
+
+function getTasksForDate(date) {
+  return loadAll()[date] || [];
+}
+
+function saveTasksForDate(date, tasks) {
+  const all = loadAll();
+  all[date] = tasks;
+  saveAll(all);
+}
+
+/* =========================================================
+   DOM REFS
+========================================================= */
+const datePicker    = document.getElementById('datePicker');
+const dayLabel      = document.getElementById('dayLabel');
+const listDateLabel = document.getElementById('listDateLabel');
+const taskInput     = document.getElementById('taskInput');
+const addBtn        = document.getElementById('addBtn');
+const taskListEl    = document.getElementById('taskList');
+const emptyState    = document.getElementById('emptyState');
+const copyBtn       = document.getElementById('copyBtn');
+const clearBtn      = document.getElementById('clearBtn');
+const chartCard     = document.getElementById('chartCard');
+const canvas        = document.getElementById('donutChart');
+const ctx           = canvas.getContext('2d');
+
+let currentDate = '';
+
+/* =========================================================
+   DATE HELPERS
+========================================================= */
+function todayStr() {
+  const d = new Date();
+  return d.toISOString().split('T')[0];
+}
+
+function formatDisplay(dateStr) {
+  if (!dateStr) return '';
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const days = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  const dt = new Date(y, m - 1, d);
+  return `${days[dt.getDay()]}, ${months[m-1]} ${d}`;
+}
+
+/* =========================================================
+   RENDER TASKS
+========================================================= */
+function renderTasks() {
+  const tasks = getTasksForDate(currentDate);
+  taskListEl.innerHTML = '';
+
+  if (tasks.length === 0) {
+    emptyState.classList.add('show');
+    chartCard.classList.remove('visible');
+  } else {
+    emptyState.classList.remove('show');
+    chartCard.classList.add('visible');
+  }
+
+  tasks.forEach((task, i) => {
+    const item = document.createElement('div');
+    item.className = 'task-item' + (task.done ? ' done' : '');
+    item.innerHTML = `
+      <label class="task-check">
+        <input type="checkbox" ${task.done ? 'checked' : ''} data-i="${i}" />
+        <div class="check-box">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#0d0f14" stroke-width="3">
+            <polyline points="20 6 9 17 4 12"/>
+          </svg>
+        </div>
+      </label>
+      <div style="flex:1;min-width:0">
+        <div class="task-text">${escHtml(task.text)}</div>
+        <div class="task-meta">${task.addedAt || ''}</div>
+      </div>
+      <span class="status-badge ${task.done ? 'done' : 'pending'}">${task.done ? 'DONE' : 'PENDING'}</span>
+      <button class="task-del" data-i="${i}" title="Delete task">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/>
+          <path d="M10 11v6M14 11v6M9 6V4h6v2"/>
+        </svg>
+      </button>
+    `;
+    taskListEl.appendChild(item);
+  });
+
+  updateChart(tasks);
+}
+
+function escHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+          .replace(/"/g,'&quot;').replace(/\n/g,'<br>');
+}
+
+/* =========================================================
+   TOGGLE / DELETE
+========================================================= */
+taskListEl.addEventListener('change', e => {
+  if (e.target.type !== 'checkbox') return;
+  const i = +e.target.dataset.i;
+  const tasks = getTasksForDate(currentDate);
+  tasks[i].done = e.target.checked;
+  saveTasksForDate(currentDate, tasks);
+  renderTasks();
+});
+
+taskListEl.addEventListener('click', e => {
+  const del = e.target.closest('.task-del');
+  if (!del) return;
+  const i = +del.dataset.i;
+  const tasks = getTasksForDate(currentDate);
+  tasks.splice(i, 1);
+  saveTasksForDate(currentDate, tasks);
+  renderTasks();
+  toast('Task removed');
+});
+
+/* =========================================================
+   ADD TASK
+========================================================= */
+function addTask() {
+  const text = taskInput.value.trim();
+  if (!text || !currentDate) {
+    if (!text) { taskInput.focus(); return; }
+    toast('Please select a date first');
+    return;
+  }
+  const tasks = getTasksForDate(currentDate);
+  const now = new Date();
+  const hm = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  tasks.push({ text, done: false, addedAt: hm });
+  saveTasksForDate(currentDate, tasks);
+  taskInput.value = '';
+  taskInput.style.height = '';
+  renderTasks();
+}
+
+addBtn.addEventListener('click', addTask);
+
+taskInput.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    addTask();
+  }
+});
+
+// auto-resize textarea
+taskInput.addEventListener('input', () => {
+  taskInput.style.height = 'auto';
+  taskInput.style.height = Math.min(taskInput.scrollHeight, 120) + 'px';
+});
+
+/* =========================================================
+   DATE CHANGE
+========================================================= */
+datePicker.addEventListener('change', () => {
+  currentDate = datePicker.value;
+  dayLabel.textContent = formatDisplay(currentDate);
+  listDateLabel.textContent = `Tasks — ${formatDisplay(currentDate)}`;
+  renderTasks();
+});
+
+/* =========================================================
+   COPY
+========================================================= */
+copyBtn.addEventListener('click', () => {
+  const tasks = getTasksForDate(currentDate);
+  if (!tasks.length) { toast('No tasks to copy'); return; }
+  const lines = [`📋 TaskFlow — ${formatDisplay(currentDate)}`, ''];
+  tasks.forEach((t, i) => {
+    lines.push(`${i + 1}. [${t.done ? '✓' : ' '}] ${t.text}`);
+  });
+  const done  = tasks.filter(t => t.done).length;
+  lines.push('', `Progress: ${done}/${tasks.length} completed`);
+  navigator.clipboard.writeText(lines.join('\n'))
+    .then(() => toast('Copied to clipboard ✓'))
+    .catch(() => {
+      const ta = document.createElement('textarea');
+      ta.value = lines.join('\n');
+      document.body.appendChild(ta); ta.select();
+      document.execCommand('copy'); ta.remove();
+      toast('Copied to clipboard ✓');
+    });
+});
+
+/* =========================================================
+   CLEAR ALL
+========================================================= */
+clearBtn.addEventListener('click', () => {
+  const tasks = getTasksForDate(currentDate);
+  if (!tasks.length) { toast('Nothing to delete'); return; }
+  if (!confirm(`Delete all ${tasks.length} task(s) for ${formatDisplay(currentDate)}?`)) return;
+  saveTasksForDate(currentDate, []);
+  renderTasks();
+  toast('All tasks deleted');
+});
+
+/* =========================================================
+   DONUT CHART (vanilla canvas)
+========================================================= */
+function updateChart(tasks) {
+  const total   = tasks.length;
+  const done    = tasks.filter(t => t.done).length;
+  const pending = total - done;
+  const pct     = total ? Math.round((done / total) * 100) : 0;
+
+  document.getElementById('lgTotal').textContent = total;
+  document.getElementById('lgDone').textContent  = done;
+  document.getElementById('lgLeft').textContent  = pending;
+  document.getElementById('lgDonePct').textContent = total ? `${pct}%` : '';
+
+  drawDonut(done, pending, total);
+}
+
+function drawDonut(done, pending, total) {
+  const dpr = window.devicePixelRatio || 1;
+  const size = 140;
+  canvas.width  = size * dpr;
+  canvas.height = size * dpr;
+  canvas.style.width  = size + 'px';
+  canvas.style.height = size + 'px';
+  ctx.scale(dpr, dpr);
+
+  const cx = size / 2, cy = size / 2;
+  const r = 52, thick = 18;
+  ctx.clearRect(0, 0, size, size);
+
+  if (total === 0) {
+    // Empty ring
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.strokeStyle = '#252a38';
+    ctx.lineWidth = thick;
+    ctx.lineCap = 'round';
+    ctx.stroke();
+    // Centre text
+    ctx.fillStyle = '#6b7490';
+    ctx.font = '700 13px Syne, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('No tasks', cx, cy);
+    return;
+  }
+
+  const segments = [
+    { value: done,    color: '#3ecf6e' },
+    { value: pending, color: '#e0564a' },
+  ];
+
+  let start = -Math.PI / 2;
+  segments.forEach(seg => {
+    if (seg.value === 0) return;
+    const angle = (seg.value / total) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, start, start + angle);
+    ctx.strokeStyle = seg.color;
+    ctx.lineWidth = thick;
+    ctx.lineCap = 'butt';
+    ctx.stroke();
+    start += angle;
+  });
+
+  // Subtle gap ring (track)
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.strokeStyle = 'rgba(255,255,255,0.04)';
+  ctx.lineWidth = thick + 4;
+  ctx.stroke();
+
+  // Re-draw segments over track (cleaner)
+  start = -Math.PI / 2;
+  segments.forEach(seg => {
+    if (seg.value === 0) return;
+    const angle = (seg.value / total) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, start, start + angle);
+    ctx.strokeStyle = seg.color;
+    ctx.lineWidth = thick;
+    ctx.lineCap = 'butt';
+    ctx.stroke();
+    start += angle;
+  });
+
+  // Centre label
+  const pct = Math.round((done / total) * 100);
+  ctx.fillStyle = '#e8eaf0';
+  ctx.font = `800 ${pct === 100 ? 20 : 22}px Syne, sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(pct + '%', cx, cy - 8);
+  ctx.fillStyle = '#6b7490';
+  ctx.font = '400 10px DM Mono, monospace';
+  ctx.fillText('done', cx, cy + 10);
+}
+
+/* =========================================================
+   TOAST
+========================================================= */
+let toastTimer;
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+}
+
+/* =========================================================
+   PWA INSTALL
+========================================================= */
+let deferredPrompt = null;
+const installBtn = document.getElementById('installBtn');
+
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  deferredPrompt = e;
+  installBtn.classList.add('visible');
+});
+
+installBtn.addEventListener('click', async () => {
+  if (!deferredPrompt) return;
+  deferredPrompt.prompt();
+  const { outcome } = await deferredPrompt.userChoice;
+  if (outcome === 'accepted') {
+    installBtn.classList.remove('visible');
+    toast('App installed ✓');
+  }
+  deferredPrompt = null;
+});
+
+window.addEventListener('appinstalled', () => {
+  installBtn.classList.remove('visible');
+});
+
+/* =========================================================
+   SERVICE WORKER
+========================================================= */
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js')
+    .then(() => console.log('[SW] registered'))
+    .catch(err => console.warn('[SW] failed', err));
+}
+
+/* =========================================================
+   INIT
+========================================================= */
+(function init() {
+  const today = todayStr();
+  datePicker.value = today;
+  currentDate = today;
+  dayLabel.textContent = formatDisplay(today);
+  listDateLabel.textContent = `Tasks — ${formatDisplay(today)}`;
+  renderTasks();
+})();
+</script>
+</body>
+</html>
